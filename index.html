@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fluid mechanics | Drag chart explorer</title>
+<style>
+:root{color-scheme:light dark;--bg:#f1f5f9;--panel:#fff;--ink:#16263b;--muted:#53647b;--border:#d4deea;--blue:#2563eb;--red:#b45309;--green:#087b58;--grid:#96a5b8}
+@media(prefers-color-scheme:dark){:root{--bg:#101722;--panel:#182333;--ink:#e8eff9;--muted:#adbed3;--border:#35465b;--blue:#82b4ff;--red:#ffaf6e;--green:#54d9a7;--grid:#8d9eb5}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}main{max-width:1060px;margin:auto;padding:24px 16px 48px}h1{font-size:clamp(1.7rem,4vw,2.6rem);margin:.2rem 0}h2{font-size:1.2rem;margin:0 0 .7rem}.eyebrow{font-size:.78rem;letter-spacing:.12em;font-weight:700;color:var(--muted)}p{margin:.5rem 0 1rem}.muted,small{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px;margin:16px 0}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}label{display:block;font-weight:600;font-size:.9rem}select,input,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:9px;width:100%;margin-top:4px}button{cursor:pointer;font-weight:600}button:hover{border-color:var(--blue)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}input[type=range]{padding:0;accent-color:var(--blue)}svg{width:100%;height:auto;display:block;touch-action:pan-y;cursor:crosshair}svg text{font-family:system-ui,sans-serif;fill:var(--ink)}.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.86rem;color:var(--muted)}.swatch{display:inline-block;width:18px;border-top:3px solid;vertical-align:middle;margin-right:5px}.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:12px 0}.metric{padding:12px;border:1px solid var(--border);border-radius:10px}.metric strong{font-size:1.65rem;display:block;font-variant-numeric:tabular-nums}table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{padding:8px;border-bottom:1px solid var(--border);text-align:right}td:first-child,th:first-child{text-align:left}.formula{font-family:ui-monospace,monospace;overflow-wrap:anywhere;font-size:.9rem;background:var(--bg);padding:12px;border-radius:8px}a{color:var(--blue)}.error{color:var(--red)}.good{color:var(--green)}@media(max-width:480px){.panel{padding:12px}main{padding:14px 10px}table{font-size:.8rem}}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">ENGINEERING STUDY TOOLS / FLUID MECHANICS</div><h1>Drag chart explorer</h1><p class="muted">Choose a body, explore its log–log drag curve and interpolate Reynolds number or drag coefficient. No installation or external libraries required.</p></header>
+<section class="panel" aria-labelledby="chart-title">
+<h2 id="chart-title">Interactive drag chart</h2>
+<div class="controls">
+<label>Body<select id="body"><option value="sphere">Smooth sphere</option><option value="cylinder">Circular cylinder · crossflow</option></select></label>
+<label>Find<select id="mode"><option value="forward">Drag coefficient from Re</option><option value="inverse">Re from drag coefficient</option></select></label>
+<label>View<select id="zoom"><option value="full">Full range</option><option value="local">Exam range (10³–2×10⁵)</option></select></label>
+<label id="value-label"><span id="value-name">Reynolds number</span><input id="value" type="number" min="0.1" step="any" value="25060"></label>
+</div>
+<label for="slider">Adjust known value (logarithmic scale)</label><input type="range" id="slider" min="-1" max="7" step=".001" value="4.399">
+<svg id="plot" viewBox="0 0 760 440" role="img" aria-label="Logarithmic sphere and cylinder drag chart"></svg>
+<div class="legend"><span><i class="swatch" style="color:var(--blue)"></i>Sphere</span><span><i class="swatch" style="color:var(--red);border-top-style:dashed"></i>Cylinder</span><span><i class="swatch" style="color:var(--green)"></i>Selected intersection</span></div>
+<p class="muted"><small>Tap or click anywhere in the plot to select its horizontal coordinate (Re) or vertical coordinate (C<sub>D</sub>), depending on the selected mode. Keyboard users can enter the value or use the slider.</small></p>
+<div id="output" aria-live="polite"></div>
+<button id="example" type="button">Load Question 5 · ping-pong ball</button>
+</section>
+<section class="panel"><h2>How log–log interpolation works</h2>
+<p>Choose two neighboring points (Re₁, C₁) and (Re₂, C₂). On a log–log chart, the interpolation is linear in the logarithms, not in the raw values.</p>
+<div class="formula">t = ln(Re / Re₁) / ln(Re₂ / Re₁)<br>Cᴅ = C₁ × (C₂ / C₁)<sup>t</sup></div>
+<p>To find Re from a given Cᴅ, reverse this relationship on each segment. There may be multiple answers, or even a range of answers on a flat segment.</p>
+</section>
+<section class="panel"><h2>Accuracy and assumptions</h2><p>Curves are educational, approximate tabulated values carried over from the study-session chart; they are not an independently validated experimental dataset. The modeled range is 0.1 ≤ Re ≤ 10⁷. No extrapolation is performed. Surface roughness, free-stream turbulence and geometry affect actual drag, especially near the drag crisis. Use your instructor's chart for graded work and validated data for engineering design.</p><p><a href="https://eaglepubs.erau.edu/introductiontoaerospaceflightvehicles/chapter/bluff-body-flows/">Further reading: Embry-Riddle — Bluff Body Flows</a></p></section>
+</main><script>
+const curves={"sphere":[[0.1,240],[1,27],[10,4.3],[100,1.08],[500,0.54],[1000,0.44],[2000,0.405],[10000,0.42],[100000,0.45],[150000,0.45],[200000,0.39],[300000,0.16],[500000,0.09],[700000,0.12],[1000000,0.17],[2000000,0.26],[5000000,0.34],[10000000,0.37]],"cylinder":[[0.1,65],[1,12],[10,3.8],[100,1.78],[500,1.15],[1000,1.06],[3000,1.17],[10000,1.4],[30000,1.46],[100000,1.35],[200000,0.99],[300000,0.57],[500000,0.22],[700000,0.29],[1000000,0.4],[2000000,0.59],[5000000,0.77],[10000000,0.85]]};
+function interpolate(data,x){
+ if(!Number.isFinite(x)||x<data[0][0]||x>data[data.length-1][0])return null;
+ const i=Math.max(0,data.findIndex((p,j)=>j>0&&p[0]>=x)-1);
+ const a=data[i],b=data[i+1],t=Math.log(x/a[0])/Math.log(b[0]/a[0]);
+ return {x,y:a[1]*Math.pow(b[1]/a[1],t),a,b,t};
+}
+function inverse(data,y){
+ const points=[],ranges=[];
+ if(!Number.isFinite(y)||y<=0)return {points,ranges};
+ for(let i=0;i<data.length-1;i++){
+  const a=data[i],b=data[i+1];
+  if(y<Math.min(a[1],b[1])||y>Math.max(a[1],b[1]))continue;
+  if(a[1]===b[1]){ranges.push([a[0],b[0]]);continue;}
+  const x=a[0]*Math.pow(b[0]/a[0],Math.log(y/a[1])/Math.log(b[1]/a[1]));
+  if(!points.some(p=>Math.abs(p/x-1)<1e-9))points.push(x);
+ }
+ return {points:points.filter(x=>!ranges.some(([a,b])=>x>=a*(1-1e-9)&&x<=b*(1+1e-9))),ranges};
+}
+const $=id=>document.getElementById(id);
+const plot=$('plot'),body=$('body'),mode=$('mode'),zoom=$('zoom'),input=$('value'),slider=$('slider'),output=$('output');
+let values={forward:25060,inverse:.43};
+let bounds;
+const fmt=(n,d=5)=>Number(n.toPrecision(d)).toLocaleString('en-US',{maximumFractionDigits:12});
+const ns='http://www.w3.org/2000/svg';
+function el(tag,attrs={},parent=plot,txt){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(txt!==undefined)n.textContent=txt;parent.append(n);return n;}
+function line(x1,y1,x2,y2,attrs={},parent=plot){return el('line',{x1,y1,x2,y2,...attrs},parent);}
+function label(x,y,txt,attrs={}){return el('text',{x,y,'font-size':12,...attrs},plot,txt);}
+function chart(data,targets,segment){
+ plot.replaceChildren();
+ const local=zoom.value==='local';
+ const xmin=local?3:-1,xmax=local?Math.log10(200000):7,ymin=Math.log10(local?.3:.06),ymax=Math.log10(local?2:400);
+ const l=68,r=735,t=24,b=380;
+ const X=n=>l+(r-l)*(Math.log10(n)-xmin)/(xmax-xmin),Y=n=>b-(b-t)*(Math.log10(n)-ymin)/(ymax-ymin);
+ bounds={l,r,t,b,xmin,xmax,ymin,ymax};
+ const defs=el('defs'),clip=el('clipPath',{id:'chart-clip'},defs);el('rect',{x:l,y:t,width:r-l,height:b-t},clip);
+ for(let k=Math.floor(xmin);k<=Math.ceil(xmax);k++){for(let j=1;j<=9;j++){const v=j*10**k;if(Math.log10(v)<xmin-1e-10||Math.log10(v)>xmax+1e-10)continue;
+ line(X(v),t,X(v),b,{stroke:'var(--grid)','stroke-opacity':j===1?.42:.12});
+ if(j===1||local&&j===2)label(X(v),b+20,j===1?'10'+String(k).replace(/[-0123456789]/g,c=>'⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(c)]):fmt(v),{'text-anchor':'middle'});
+ }}
+ for(const v of local?[.3,.4,.5,.6,.8,1,1.5,2]:[.06,.1,.2,.4,1,2,4,10,20,40,100,200,400]){
+ line(l,Y(v),r,Y(v),{stroke:'var(--grid)','stroke-opacity':.25});label(l-9,Y(v)+4,String(v),{'text-anchor':'end'});
+ }
+ const g=el('g',{'clip-path':'url(#chart-clip)'});
+ for(const [key,points] of Object.entries(curves)){
+ el('polyline',{points:points.map(p=>X(p[0])+','+Y(p[1])).join(' '),fill:'none',stroke:key==='sphere'?'var(--blue)':'var(--red)','stroke-width':key===body.value?3:1.5,'stroke-dasharray':key==='cylinder'?'7 4':'none',opacity:key===body.value?1:.42},g);
+ }
+ if(segment){const [a,z]=segment;line(X(a[0]),Y(a[1]),X(z[0]),Y(z[1]),{stroke:'var(--green)','stroke-width':5,opacity:.5},g);
+ for(const p of segment)el('circle',{cx:X(p[0]),cy:Y(p[1]),r:4,fill:'var(--green)'},g);}
+ for(const [x,y] of targets){
+ line(X(x),b,X(x),Y(y),{stroke:'var(--green)','stroke-dasharray':'5 4','stroke-width':1.6},g);
+ line(l,Y(y),X(x),Y(y),{stroke:'var(--green)','stroke-dasharray':'5 4','stroke-width':1.6},g);
+ el('circle',{cx:X(x),cy:Y(y),r:6,fill:'var(--green)',stroke:'var(--panel)','stroke-width':2},g);
+ }
+ el('rect',{x:l,y:t,width:r-l,height:b-t,fill:'none',stroke:'var(--grid)'});
+ label(18,18,'Cᴅ',{'font-weight':700,'font-size':15});label((l+r)/2,430,'Reynolds number · Re',{'text-anchor':'middle','font-size':14});
+}
+function update(){
+ const data=curves[body.value],v=Number(input.value),forward=mode.value==='forward';
+ const valid=input.value.trim()!==''&&Number.isFinite(v)&&v>0;
+ if(valid){values[mode.value]=v;slider.value=Math.log10(v);}
+ let targets=[],segment=null;
+ if(forward){
+ const z=valid?interpolate(data,v):null;
+ if(!z){output.innerHTML='<p class="error">Enter a Reynolds number from 0.1 to 10,000,000.</p>';}
+ else{
+ targets=[[z.x,z.y]];segment=[z.a,z.b];
+ output.innerHTML='<div class="results"><div class="metric">Reynolds number<strong>'+fmt(z.x)+'</strong></div><div class="metric">Interpolated drag coefficient<strong class="good">≈ '+z.y.toFixed(3)+'</strong></div></div><table><thead><tr><th>Point</th><th>Re</th><th>Cᴅ</th></tr></thead><tbody><tr><td>Lower</td><td>'+fmt(z.a[0])+'</td><td>'+z.a[1]+'</td></tr><tr><td>Selected</td><td>'+fmt(z.x)+'</td><td>'+z.y.toFixed(3)+'</td></tr><tr><td>Upper</td><td>'+fmt(z.b[0])+'</td><td>'+z.b[1]+'</td></tr></tbody></table><p class="muted">Logarithmic position: '+(100*z.t).toFixed(2)+'% between points.</p>';
+ if(body.value==='sphere'){const speed=Math.sqrt(8*.0026*9.81/(Math.PI*1.225*z.y*.038**2));output.innerHTML+='<p><strong>Q5:</strong> For the 2.6 g, 38 mm ball, this Cᴅ gives a trial equilibrium velocity of '+speed.toFixed(3)+' m/s (neglecting buoyancy). Check the new Re before accepting convergence.</p>';}
+ }
+ }else{
+ const z=valid?inverse(data,v):{points:[],ranges:[]};
+ targets=z.points.map(x=>[x,v]).concat(z.ranges.flatMap(r=>r.map(x=>[x,v])));
+ output.innerHTML=!valid?'<p class="error">Enter a positive drag coefficient.</p>':(!targets.length?'<p>No intersection in the modeled range.</p>':'<h2>Possible Reynolds numbers</h2><ul>'+z.points.map(x=>'<li>Re ≈ '+fmt(x)+'</li>').join('')+z.ranges.map(([a,b])=>'<li>Continuous interval: '+fmt(a)+' ≤ Re ≤ '+fmt(b)+'</li>').join('')+'</ul><p class="muted">Choose the physically appropriate flow regime if there is more than one answer.</p>');
+ }
+ chart(data,targets,segment);
+ if(zoom.value==='local'&&targets.some(([x,y])=>x<1e3||x>2e5||y<.3||y>2))output.insertAdjacentHTML('beforeend','<p class="muted">Some intersections are outside the zoomed view. Select Full range to see them.</p>');
+}
+function setMode(){
+ const f=mode.value==='forward';$('value-name').textContent=f?'Reynolds number':'Drag coefficient';
+ input.min=f?.1:.000001;slider.min=f?-1:Math.log10(.06);slider.max=f?7:Math.log10(400);input.value=values[mode.value];update();
+}
+input.addEventListener('input',update);body.addEventListener('change',update);zoom.addEventListener('change',update);mode.addEventListener('change',setMode);
+slider.addEventListener('input',()=>{input.value=Number((10**Number(slider.value)).toPrecision(7));update();});
+plot.addEventListener('click',e=>{
+ const m=plot.getScreenCTM();if(!m||!bounds)return;
+ const p=plot.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(m.inverse());
+ const {l,r,t,b,xmin,xmax,ymin,ymax}=bounds;
+ if(q.x<l||q.x>r||q.y<t||q.y>b)return;
+ const v=mode.value==='forward'?10**(xmin+(q.x-l)/(r-l)*(xmax-xmin)):10**(ymin+(b-q.y)/(b-t)*(ymax-ymin));
+ input.value=Number(v.toPrecision(6));update();
+});
+$('example').addEventListener('click',()=>{body.value='sphere';mode.value='forward';zoom.value='local';values.forward=25060;setMode();});
+setMode();
+</script></body></html>
